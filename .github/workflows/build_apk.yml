@@ -1,0 +1,54 @@
+name: Build Sakeenah Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+
+      - name: Organize flat files into Flutter project structure
+        run: |
+          mkdir -p _src
+          cp pubspec.yaml main.dart app_data.dart shield_channel.dart \
+             AndroidManifest.xml MainActivity.kt BlurShieldService.kt _src/
+          flutter create --org com.sakeenah --project-name sakeenah_app --platforms=android,ios .
+          mkdir -p lib/data lib/services android/app/src/main/kotlin/com/sakeenah/app
+          cp _src/pubspec.yaml pubspec.yaml
+          cp _src/main.dart lib/main.dart
+          cp _src/app_data.dart lib/data/app_data.dart
+          cp _src/shield_channel.dart lib/services/shield_channel.dart
+          cp _src/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp _src/MainActivity.kt android/app/src/main/kotlin/com/sakeenah/app/MainActivity.kt
+          cp _src/BlurShieldService.kt android/app/src/main/kotlin/com/sakeenah/app/BlurShieldService.kt
+          rm -rf _src main.dart app_data.dart shield_channel.dart \
+                 AndroidManifest.xml MainActivity.kt BlurShieldService.kt
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakeenah-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
